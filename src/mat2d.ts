@@ -645,6 +645,67 @@ export namespace mat2d {
 	export const trs = fromTRS
 
 	/**
+	 * What a matrix moves, turns, skews and scales by, in that order from the outside: `translate(t) · rotate(r) · skewX(k) · scale(s)`.
+	 */
+	function decompose(m: mat2d): {
+		t: vec2
+		r: number
+		k: number
+		s: vec2
+	} {
+		const [a, b, c, d, tx, ty] = m
+		const sx = Math.hypot(a, b)
+		if (sx === 0) {
+			// Nothing is left of the x axis to say which way it turns: all of it is the y axis
+			return {t: [tx, ty], r: 0, k: 0, s: [0, Math.hypot(c, d)]}
+		}
+		// The sign is on the y axis alone, so a flip is the same flip all the way
+		const sy = (a * d - b * c) / sx
+		const along = (a * c + b * d) / sx
+		return {
+			t: [tx, ty],
+			r: Math.atan2(b, a),
+			k: sy === 0 ? 0 : along / sy,
+			s: [sx, sy],
+		}
+	}
+
+	/**
+	 * Interpolates between two matrices by what they do, not by their elements: how far each moves, turns, skews and scales is interpolated on its own, the turn going the shorter way round. A copy on the way from one placement to another therefore keeps its shape, where a linear interpolation of the elements would shrink it in the middle of a turn.
+	 * @param a The first matrix
+	 * @param b The second matrix
+	 * @param t The interpolation amount, `0` giving `a` and `1` giving `b`. It is not clamped
+	 * @returns The matrix in between
+	 * @category Generators
+	 */
+	export function interpolate(a: mat2d, b: mat2d, t: number): mat2d {
+		const from = decompose(a)
+		const to = decompose(b)
+
+		const mix = (x: number, y: number) => x + (y - x) * t
+
+		// The shorter way round, from -π to π
+		const turn = to.r - from.r
+		const r =
+			from.r + (turn - Math.PI * 2 * Math.round(turn / (Math.PI * 2))) * t
+		const k = mix(from.k, to.k)
+		const sx = mix(from.s[0], to.s[0])
+		const sy = mix(from.s[1], to.s[1])
+
+		const C = Math.cos(r)
+		const S = Math.sin(r)
+
+		return [
+			sx * C,
+			sx * S,
+			sy * (k * C - S),
+			sy * (k * S + C),
+			mix(from.t[0], to.t[0]),
+			mix(from.t[1], to.t[1]),
+		]
+	}
+
+	/**
 	 * Copies a the values from {@link mat2}, assuming the translation component is `[0, 0]`
 	 * @param m The matrix to convert
 	 * @returns The newly created matrix

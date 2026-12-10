@@ -191,3 +191,30 @@ test('triangle', () => {
 	expect(scalar.triangle(-90)).toEqual(0.5)
 	expect(scalar.triangle(-504)).toEqual(0.8)
 })
+
+test('hash', () => {
+	const all = Array.from({length: 1000}, (_, i) => scalar.hash(i))
+	expect(all.every(h => h >= 0 && h < 1)).toBe(true)
+	expect(scalar.hash(5)).toBe(scalar.hash(5))
+	expect(scalar.hash(5)).not.toBe(scalar.hash(6))
+	expect(scalar.hash(5, 1)).not.toBe(scalar.hash(5, 2))
+	// Neither low nor high for the most part
+	const mean = all.reduce((a, b) => a + b, 0) / all.length
+	expect(Math.abs(mean - 0.5)).toBeLessThan(0.05)
+})
+
+test('noise', () => {
+	expect(scalar.noise(3)).toBeCloseTo(0, 12)
+	expect(scalar.noise(-7)).toBeCloseTo(0, 12)
+	expect(scalar.noise(0.3, 4)).toBe(scalar.noise(0.3, 4))
+	expect(scalar.noise(0.3, 4)).not.toBe(scalar.noise(0.3, 5))
+	let most = 0
+	for (let x = -50; x < 50; x += 0.01) {
+		const here = scalar.noise(x)
+		expect(Math.abs(here)).toBeLessThanOrEqual(1)
+		// With no jump from one place to the next
+		expect(Math.abs(scalar.noise(x + 0.01) - here)).toBeLessThan(0.08)
+		most = Math.max(most, Math.abs(here))
+	}
+	expect(most).toBeGreaterThan(0.5)
+})

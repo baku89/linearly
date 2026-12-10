@@ -668,6 +668,38 @@ export namespace scalar {
 	}
 
 	/**
+	 * A number from 0 up to 1 for each whole number, that is the same every time and looks like it has nothing to do with those of the whole numbers beside it.
+	 * @param n A whole number
+	 * @param seed Another seed gives other numbers
+	 * @returns A number from 0 up to 1
+	 */
+	export function hash(n: number, seed = 0): number {
+		// Two rounds of a mix of the bits of a whole number, as murmur ends with
+		let h = (Math.floor(n) | 0) ^ Math.imul(Math.floor(seed) | 0, 0x9e3779b1)
+		h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+		h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+		return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+	}
+
+	/**
+	 * Smooth noise along one number: it wanders between -1 and 1 with no corners, is 0 at each whole number, and turns about once between each two of them. It is the same every time for the same `x` and `seed`.
+	 * @param x Where along the noise
+	 * @param seed Another seed gives another noise
+	 * @returns A number between -1 and 1
+	 */
+	export function noise(x: number, seed = 0): number {
+		const cell = Math.floor(x)
+		const u = x - cell
+		// The slope at each whole number, between -1 and 1, eased between by a quintic so that
+		// neither the slope nor how it changes jumps there
+		const slope = (n: number) => hash(n, seed) * 2 - 1
+		const ease = u * u * u * (u * (u * 6 - 15) + 10)
+		const a = slope(cell) * u
+		const b = slope(cell + 1) * (u - 1)
+		return (a + (b - a) * ease) * 2
+	}
+
+	/**
 	 * Returns whether or not two numbers are approximately equal.
 	 *
 	 * @shorthands

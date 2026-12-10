@@ -96,6 +96,49 @@ test('fromTRS', () => {
 	expect(mat2d.fromTRS(t, r, s)).toEqual([2 * R2, 2 * R2, -R2, R2, 2, 3])
 })
 
+describe('interpolate', () => {
+	const near = (m: mat2d, expected: mat2d) =>
+		m.forEach((n, i) => expect(n).toBeCloseTo(expected[i]!, 9))
+
+	it('should give each matrix at its end', () => {
+		const a = mat2d.fromTRS([2, 3], 30, [2, 1])
+		const b = mat2d.fromTRS([-5, 8], 200, [1, 3])
+		near(mat2d.interpolate(a, b, 0), a)
+		near(mat2d.interpolate(a, b, 1), b)
+	})
+
+	it('should turn without shrinking, the shorter way round', () => {
+		const a = mat2d.fromTRS([0, 0], 0)
+		const b = mat2d.fromTRS([10, 0], 90)
+		near(mat2d.interpolate(a, b, 0.5), mat2d.fromTRS([5, 0], 45))
+
+		// From 170° to -170° is 20° through 180°, not 340° back through 0°
+		near(
+			mat2d.interpolate(mat2d.fromTRS(null, 170), mat2d.fromTRS(null, -170), 0.5),
+			mat2d.fromTRS(null, 180)
+		)
+	})
+
+	it('should interpolate scale and skew on their own', () => {
+		near(
+			mat2d.interpolate(mat2d.fromScaling([1, 1]), mat2d.fromScaling([3, 5]), 0.5),
+			mat2d.fromScaling([2, 3])
+		)
+		// x' = x + ky, from k = 0 to k = 1
+		near(mat2d.interpolate(mat2d.I, [1, 0, 1, 1, 0, 0], 0.5), [1, 0, 0.5, 1, 0, 0])
+	})
+
+	it('should keep a flip a flip', () => {
+		const flipped: mat2d = [1, 0, 0, -1, 0, 0]
+		near(mat2d.interpolate(flipped, flipped, 0.3), flipped)
+	})
+
+	it('should take a matrix that flattens everything', () => {
+		const m = mat2d.interpolate(mat2d.zero, mat2d.I, 0.5)
+		m.forEach(n => expect(Number.isFinite(n)).toBe(true))
+	})
+})
+
 describe('exactEquals', () => {
 	const matA: mat2d = [0, 1, 2, 3, 4, 5]
 	const matB: mat2d = [0, 1, 2, 3, 4, 5]
